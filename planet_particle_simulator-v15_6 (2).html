@@ -1,0 +1,1298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2D Planet Particle Simulator — v15.5 Ultimate Edition</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #04060c;
+      color: #e2e8f0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+      user-select: none;
+    }
+    header {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 9px 16px;
+      background: linear-gradient(180deg, #0f1524 0%, #0a0f1a 100%);
+      border-bottom: 1px solid #1e293b;
+      font-size: 12px;
+      z-index: 10;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.55);
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 11px;
+    }
+    label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #cbd5e1;
+      white-space: nowrap;
+      font-weight: 500;
+    }
+    .val {
+      color: #fbbf24;
+      font-variant-numeric: tabular-nums;
+      min-width: 28px;
+      text-align: right;
+      font-weight: 600;
+    }
+    input[type="range"] { width: 78px; accent-color: #f59e0b; cursor: pointer; }
+    select {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      padding: 5px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 11.5px;
+      transition: background 0.15s, transform 0.08s;
+    }
+    button:hover { background: #1d4ed8; }
+    button:active { transform: scale(0.97); }
+    button.secondary { background: #334155; }
+    button.secondary:hover { background: #475569; }
+    button.impact {
+      background: linear-gradient(135deg, #ea580c, #dc2626);
+      box-shadow: 0 0 12px rgba(234, 88, 12, 0.35);
+    }
+    button.impact:hover { background: linear-gradient(135deg, #c2410c, #b91c1c); }
+    button.orbit { background: linear-gradient(135deg, #0ea5e9, #6366f1); box-shadow: 0 0 12px rgba(99, 102, 241, 0.35); }
+    button.orbit:hover { background: linear-gradient(135deg, #0284c7, #4f46e5); }
+    button.goback { background: #7c3aed; box-shadow: 0 0 12px rgba(124, 58, 237, 0.4); }
+    button.goback:hover { background: #6d28d9; }
+    button.sceneOn { outline: 2px solid rgba(255,255,255,0.55); outline-offset: 1px; }
+    #fade { position: absolute; inset: 0; background: #02030a; opacity: 0; pointer-events: none; transition: opacity 0.26s ease; }
+    button.activeToggle { background: #0d9488; }
+    button.activeToggle:hover { background: #0f766e; }
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+    .grad-bar {
+      width: 180px;
+      height: 12px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: var(--thermal-gradient, linear-gradient(90deg, #5c3a21, #dc2626, #fcb01c, #fee438, #ffffff, #87d2ff, #2676f8));
+    }
+    .legend-item { display: flex; align-items: center; gap: 4px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .canvas-wrap {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+    .hud-bottom {
+      position: absolute;
+      bottom: 10px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+      font-size: 11.5px;
+      color: rgba(148, 163, 184, 0.9);
+      text-shadow: 0 1px 4px rgba(0,0,0,0.9);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="row">
+      <div class="controls">
+        <button id="pauseBtn">Pause</button>
+        <button id="resetBtn" class="secondary">Reset Planet</button>
+        <button id="clearBtn" class="secondary">Clear Extra</button>
+        <button id="impactBtn" class="impact">Giant Impact (Moon)</button>
+        <button id="orbitBtn" class="orbit">Orbiter View</button>
+        <button id="backBtn" class="goback" style="display:none">&#8592; Go back</button>
+        <button id="colorBtn" class="activeToggle">Colors: Realistic</button>
+        <button id="tectonicBtn" class="activeToggle">Tectonics: ON</button>
+        <label>Center Core
+          <select id="coreSelect">
+            <option value="none">None (Pure Ball)</option>
+            <option value="tiny">Tiny</option>
+            <option value="small">Small</option>
+            <option value="medium" selected>Medium</option>
+            <option value="large">Large</option>
+            <option value="huge">Huge</option>
+          </select>
+        </label>
+        <label>Spawn
+          <select id="spawnType">
+            <option value="composite">Core + Ball</option>
+            <option value="solid">Solid Body</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <div class="row">
+      <div class="controls">
+        <label id="countLabel">Particles <input id="countSlider" type="range" min="400" max="2400" step="100" value="1300"><span class="val" id="countVal">1300</span></label>
+        <label>Gravity <input id="gSlider" type="range" min="20" max="220" value="72"><span class="val" id="gVal">72</span></label>
+        <label>Stickiness <input id="stickSlider" type="range" min="0" max="100" value="80"><span class="val" id="stickVal">80</span></label>
+        <label>Size <input id="massSlider" type="range" min="2" max="140" value="62"><span class="val" id="massVal">62</span></label>
+        <label>Bounce <input id="bounceSlider" type="range" min="0" max="100" value="18"><span class="val" id="bounceVal">18</span></label>
+      </div>
+      <div class="legend" id="legendBox">
+        <span>Cold Crust</span>
+        <div class="grad-bar"></div>
+        <span>Hot Vapor</span>
+        <span class="legend-item"><span class="dot" style="background:#facc15;box-shadow:0 0 6px #facc15"></span>Core</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="canvas-wrap">
+    <canvas id="sim"></canvas>
+    <div id="fade"></div>
+    <div class="hud-bottom">
+      <div id="stats">v15.6 | Particles: 0</div>
+      <div id="hint">Depth geothermal gradient active: crust -> mantle -> core smoothly warms with pressure</div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('sim');
+    const ctx = canvas.getContext('2d');
+    const statsEl = document.getElementById('stats');
+    const hintEl = document.getElementById('hint');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const impactBtn = document.getElementById('impactBtn');
+    const orbitBtn = document.getElementById('orbitBtn');
+    const backBtn = document.getElementById('backBtn');
+    const fadeEl = document.getElementById('fade');
+    const colorBtn = document.getElementById('colorBtn');
+    const tectonicBtn = document.getElementById('tectonicBtn');
+    const coreSelect = document.getElementById('coreSelect');
+    const spawnType = document.getElementById('spawnType');
+    const legendBox = document.getElementById('legendBox');
+
+    const countSlider = document.getElementById('countSlider');
+    const gSlider = document.getElementById('gSlider');
+    const stickSlider = document.getElementById('stickSlider');
+    const massSlider = document.getElementById('massSlider');
+    const bounceSlider = document.getElementById('bounceSlider');
+
+    const countVal = document.getElementById('countVal');
+    const countLabel = document.getElementById('countLabel');
+    const gVal = document.getElementById('gVal');
+    const stickVal = document.getElementById('stickVal');
+    const massVal = document.getElementById('massVal');
+    const bounceVal = document.getElementById('bounceVal');
+
+    let width = 0, height = 0;
+    let paused = false;
+    let realisticColors = true;
+    let tectonicsOn = true;
+    let dragStart = null;
+    let dragCurrent = null;
+    let simTime = 0;
+    let impactTimer = 0;
+
+    let stars = [];
+    function buildStarfield() {
+      stars = [];
+      for (let i = 0; i < 180; i++) {
+        stars.push({
+          x: Math.random(),
+          y: Math.random(),
+          r: Math.random() < 0.8 ? 0.75 : 1.35,
+          a: 0.14 + Math.random() * 0.45
+        });
+      }
+    }
+    buildStarfield();
+
+    const MAX_N = 4500;
+    const IMPACT_LIMIT = 1300;     // Giant Impact is locked to exactly this many particles
+    let particleLimit = MAX_N;     // other scenes follow the Particles slider
+    const px = new Float32Array(MAX_N);
+    const py = new Float32Array(MAX_N);
+    const vx = new Float32Array(MAX_N);
+    const vy = new Float32Array(MAX_N);
+    const ax = new Float32Array(MAX_N);
+    const ay = new Float32Array(MAX_N);
+    const mass = new Float32Array(MAX_N);
+    const rad = new Float32Array(MAX_N);
+    const heat = new Float32Array(MAX_N);        // 0.0 = cold brown crust -> 1.0 = peak blue vapor
+    const plateAngle = new Float32Array(MAX_N);
+    const depthScore = new Float32Array(MAX_N);  // smoothed local burial / pressure depth
+    const bType = new Uint8Array(MAX_N);         // 0=crust(light), 1=mantle(med), 2=deep(heavy), 3=core, 4=solid
+    const isRing = new Uint8Array(MAX_N);
+    let N = 0;
+    // Every particle belongs to a "group" (one group per spawned planet) so each planet's
+    // particle core, thermal center and radius can be measured independently.
+    const MAX_GROUPS = 256;
+    const grp = new Uint8Array(MAX_N);
+    let curGroup = 0, groupCounter = 0;
+    const nearCenter = new Int16Array(MAX_N);
+    const R_BINS = 64, R_BIN_W = 4;
+    const gCoreCnt = new Float32Array(MAX_GROUPS), gCoreX = new Float32Array(MAX_GROUPS), gCoreY = new Float32Array(MAX_GROUPS);
+    const gAllCnt = new Float32Array(MAX_GROUPS), gAllX = new Float32Array(MAX_GROUPS), gAllY = new Float32Array(MAX_GROUPS);
+    const groupCenter = new Int16Array(MAX_GROUPS);
+    const cX = new Float32Array(MAX_GROUPS), cY = new Float32Array(MAX_GROUPS);
+    const cCoreR = new Float32Array(MAX_GROUPS), cPlanetR = new Float32Array(MAX_GROUPS);
+    const centerHist = new Float32Array(MAX_GROUPS * R_BINS);
+    let nCenters = 0;
+    const gCoreVx = new Float32Array(MAX_GROUPS), gCoreVy = new Float32Array(MAX_GROUPS);
+    const gAllVx = new Float32Array(MAX_GROUPS), gAllVy = new Float32Array(MAX_GROUPS);
+    const cVx = new Float32Array(MAX_GROUPS), cVy = new Float32Array(MAX_GROUPS), cBulkR = new Float32Array(MAX_GROUPS);
+    const bMass = new Float32Array(MAX_GROUPS), bMvx = new Float32Array(MAX_GROUPS), bMvy = new Float32Array(MAX_GROUPS);
+
+    // 64-bin smooth thermal color LUT matching exact requested progression:
+    // Cold brown crust -> dull red -> red -> reddish orange -> orange ->
+    // yellowish orange -> yellow -> whiteish yellow -> white -> light blueish white ->
+    // light blue -> light blueish blue -> blue
+    const THERMAL_BINS = 64;
+    const THERMAL_STOPS = [
+      { t: 0.00, r: 92,  g: 58,  b: 33  }, // Cold brown crust
+      { t: 0.08, r: 112, g: 52,  b: 32  }, // Warm brown-sienna transition
+      { t: 0.15, r: 132, g: 34,  b: 30  }, // Dull non-glowing red
+      { t: 0.23, r: 215, g: 34,  b: 32  }, // Red
+      { t: 0.31, r: 238, g: 68,  b: 28  }, // Reddish orange
+      { t: 0.40, r: 252, g: 118, b: 22  }, // Orange
+      { t: 0.57, r: 252, g: 176, b: 28  }, // Yellowish orange
+      { t: 0.66, r: 254, g: 228, b: 56  }, // Yellow
+      { t: 0.74, r: 255, g: 248, b: 165 }, // Whiteish yellow
+      { t: 0.81, r: 255, g: 255, b: 255 }, // White
+      { t: 0.87, r: 218, g: 242, b: 255 }, // Light blueish white
+      { t: 0.92, r: 135, g: 210, b: 255 }, // Light blue
+      { t: 0.96, r: 82,  g: 172, b: 255 }, // Light blueish blue
+      { t: 1.00, r: 38,  g: 118, b: 248 }  // Blue (peak vapor heat)
+    ];
+    const THERMAL_PALETTE = new Array(THERMAL_BINS);
+    for (let i = 0; i < THERMAL_BINS; i++) {
+      const u = i / (THERMAL_BINS - 1);
+      let s0 = THERMAL_STOPS[0];
+      let s1 = THERMAL_STOPS[THERMAL_STOPS.length - 1];
+      for (let k = 0; k < THERMAL_STOPS.length - 1; k++) {
+        if (u >= THERMAL_STOPS[k].t && u <= THERMAL_STOPS[k + 1].t) {
+          s0 = THERMAL_STOPS[k];
+          s1 = THERMAL_STOPS[k + 1];
+          break;
+        }
+      }
+      const span = Math.max(0.0001, s1.t - s0.t);
+      const f = (u - s0.t) / span;
+      const r = Math.round(s0.r + (s1.r - s0.r) * f);
+      const g = Math.round(s0.g + (s1.g - s0.g) * f);
+      const b = Math.round(s0.b + (s1.b - s0.b) * f);
+      THERMAL_PALETTE[i] = `rgb(${r},${g},${b})`;
+    }
+
+    document.documentElement.style.setProperty(
+      '--thermal-gradient',
+      'linear-gradient(90deg, ' +
+      THERMAL_STOPS.map(s => `rgb(${s.r},${s.g},${s.b}) ${(s.t * 100).toFixed(0)}%`).join(', ') + ')'
+    );
+
+    const CLASSIC_COLORS = ['#a78bfa', '#38bdf8', '#f43f5e', '#facc15', '#fb7185'];
+
+    const CORE_PRESETS = {
+      none:   { mass: 0,    radius: 0 },
+      tiny:   { mass: 420,  radius: 5.5 },
+      small:  { mass: 1100, radius: 8.5 },
+      medium: { mass: 2100, radius: 11.5 },
+      large:  { mass: 3400, radius: 14.5 },
+      huge:   { mass: 5000, radius: 18.0 }
+    };
+
+    const CELL = 12;
+    let gridCols = 1, gridRows = 1;
+    let head = new Int32Array(1);
+    const next = new Int32Array(MAX_N);
+    const nbVx = new Float32Array(MAX_N);
+    const nbVy = new Float32Array(MAX_N);
+    let tectGain = 1.0;   // overall strength of tectonic forces
+    const tecAx = new Float32Array(MAX_N);
+    const tecAy = new Float32Array(MAX_N);
+    const cNetX = new Float32Array(MAX_GROUPS), cNetY = new Float32Array(MAX_GROUPS), cMassSum = new Float32Array(MAX_GROUPS);
+    const heavyList = new Int32Array(MAX_N);
+    const isHeavy = new Uint8Array(MAX_N);
+    const neighborCount = new Uint8Array(MAX_N);
+    const binHead = new Int32Array(THERMAL_BINS);
+    const binNext = new Int32Array(MAX_N);
+
+    function resize() {
+      width = canvas.width = canvas.clientWidth;
+      height = canvas.height = canvas.clientHeight;
+      gridCols = Math.max(1, Math.ceil(width / CELL) + 2);
+      gridRows = Math.max(1, Math.ceil(height / CELL) + 2);
+      head = new Int32Array(gridCols * gridRows);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function addBody(x, y, vx0, vy0, m, r, type, ringFlag, initHeat, pAng) {
+      if (N >= particleLimit) return -1;
+      const idx = N++;
+      px[idx] = x;
+      py[idx] = y;
+      vx[idx] = vx0;
+      vy[idx] = vy0;
+      ax[idx] = 0;
+      ay[idx] = 0;
+      mass[idx] = m;
+      rad[idx] = r;
+      bType[idx] = type;
+      isRing[idx] = ringFlag ? 1 : 0;
+      heat[idx] = initHeat;
+      plateAngle[idx] = pAng;
+      depthScore[idx] = initHeat;
+      grp[idx] = curGroup;
+      return idx;
+    }
+
+    function updateLegend() {
+      if (realisticColors) {
+        legendBox.innerHTML = `
+          <span>Cold Crust</span>
+          <div class="grad-bar"></div>
+          <span>Hot Vapor</span>
+          <span class="legend-item"><span class="dot" style="background:#facc15;box-shadow:0 0 6px #facc15"></span>Core</span>
+        `;
+      } else {
+        legendBox.innerHTML = `
+          <span class="legend-item"><span class="dot" style="background:#a78bfa"></span>Light</span>
+          <span class="legend-item"><span class="dot" style="background:#38bdf8"></span>Med</span>
+          <span class="legend-item"><span class="dot" style="background:#f43f5e"></span>Heavy</span>
+          <span class="legend-item"><span class="dot" style="background:#facc15"></span>Core</span>
+        `;
+      }
+    }
+
+    // Thermal structure: thin cold crust, hot mantle that warms with depth, hottest particle core.
+    const CORE_PARTICLE_R = 1.9;   // size of each particle that makes up a planet core
+    const CORE_SPACING = 2.2;      // spiral packing spacing of the core particles
+    const CORE_HEAT = 0.70;        // core particles sit just above the hottest mantle (0.60)
+    const CRUST_FRAC = 0.80;       // outer 20% of shell particles form the (thin) crust
+    const CRUST_START = 0.89;      // normalized radius where the crust begins
+
+    // Temperature as a function of normalized depth (0 = core boundary, 1 = surface)
+    function depthTemp(n) {
+      if (n < CRUST_START) return 0.60 - 0.34 * Math.pow(n / CRUST_START, 1.5);
+      const k = (n - CRUST_START) / (1 - CRUST_START);
+      return 0.02 + 0.24 * Math.pow(1 - k, 1.3);
+    }
+
+    function spawnPackedBall(cx, cy, vx0, vy0, coreMass, coreRadius, pCount, isMainPlanet) {
+      const startIdx = N;
+      curGroup = Math.min(255, groupCounter++);
+      const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+
+      // Core is now a cluster of heavy, hot particles instead of one big sphere
+      const hasCore = coreRadius > 0 && coreMass > 0;
+      const coreN = hasCore ? Math.max(3, Math.round(Math.pow(coreRadius / CORE_SPACING, 2))) : 0;
+      const coreMassEach = hasCore ? coreMass / coreN : 0;
+      for (let i = 0; i < coreN; i++) {
+        const r = Math.sqrt(i + 0.5) * CORE_SPACING;
+        const theta = i * goldenAngle;
+        addBody(cx + Math.cos(theta) * r, cy + Math.sin(theta) * r, vx0, vy0,
+                coreMassEach, CORE_PARTICLE_R, 3, true, CORE_HEAT, 0);
+      }
+
+      // pCount includes the core particles, so scenes can split the 1300 budget exactly
+      const shellN = Math.max(0, pCount - coreN);
+      const baseInner = hasCore ? coreRadius + 1.8 : 1.4;
+      const radialSpacing = isMainPlanet ? 1.58 : 1.50;
+
+      for (let i = 0; i < shellN; i++) {
+        const frac = i / Math.max(1, shellN);
+        const r = baseInner + Math.sqrt(i + 0.5) * radialSpacing;
+        const theta = i * goldenAngle + (Math.random() - 0.5) * 0.45;
+        const x = cx + Math.cos(theta) * r;
+        const y = cy + Math.sin(theta) * r;
+
+        let m, radius, type;
+        if (frac < 0.22) {          // deep heavy mantle
+          m = 3.2; radius = 2.05; type = 2;
+        } else if (frac < CRUST_FRAC) {   // mid mantle
+          m = 1.25; radius = 1.65; type = 1;
+        } else {                    // thin outer crust
+          m = 0.45; radius = 1.32; type = 0;
+        }
+
+        const plate = Math.floor(((theta % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / (Math.PI * 2 / 6));
+        addBody(x, y, vx0, vy0, m, radius, type, true, 0.2, plate);
+      }
+
+      // Organic relaxation packing so particles settle onto a tight spherical planet
+      const endIdx = N;
+      const passes = isMainPlanet ? 24 : 18;
+      for (let pass = 0; pass < passes; pass++) {
+        for (let i = startIdx; i < endIdx; i++) {
+          const dx = cx - px[i];
+          const dy = cy - py[i];
+          const d = Math.sqrt(dx * dx + dy * dy) + 0.01;
+          const pull = 0.34 + (2 - bType[i]) * 0.04;
+          px[i] += (dx / d) * pull;
+          py[i] += (dy / d) * pull;
+        }
+        for (let i = startIdx; i < endIdx; i++) {
+          for (let j = i + 1; j < endIdx; j++) {
+            const dx = px[j] - px[i];
+            const dy = py[j] - py[i];
+            const minD = rad[i] + rad[j];
+            const dSq = dx * dx + dy * dy;
+            if (dSq < minD * minD && dSq > 0.0001) {
+              const d = Math.sqrt(dSq);
+              const ov = (minD - d) * 0.52;
+              const nx = dx / d;
+              const ny = dy / d;
+              px[i] -= nx * ov;
+              py[i] -= ny * ov;
+              px[j] += nx * ov;
+              py[j] += ny * ov;
+            }
+          }
+        }
+      }
+
+      // Measure the settled planet and give every layer its depth temperature
+      let coreExt = 0, maxR = 1;
+      for (let i = startIdx; i < endIdx; i++) {
+        const d = Math.hypot(px[i] - cx, py[i] - cy);
+        if (bType[i] === 3) { if (d + rad[i] > coreExt) coreExt = d + rad[i]; }
+        else if (d > maxR) maxR = d;
+      }
+      if (coreExt === 0) coreExt = hasCore ? coreRadius : 0;
+      for (let i = startIdx; i < endIdx; i++) {
+        if (bType[i] === 3) { heat[i] = CORE_HEAT; depthScore[i] = CORE_HEAT; continue; }
+        const d = Math.hypot(px[i] - cx, py[i] - cy);
+        const normR = Math.min(1, Math.max(0, (d - coreExt) / Math.max(1, maxR - coreExt)));
+        const t = depthTemp(normR);
+        heat[i] = t;
+        depthScore[i] = t;
+      }
+    }
+
+    // ---------------------------------------------------------------------------
+    // Scenes: 'main' planet, 'impact' (Giant Impact), 'orbit' (Orbiter View).
+    // Main and Orbiter follow the Particles slider; Giant Impact is locked to exactly 1300.
+    // ---------------------------------------------------------------------------
+    let scene = 'main';
+    const SCENE_NAMES = { main: 'Main Planet', impact: 'Giant Impact', orbit: 'Orbiter View' };
+    const SAT_CORE = { mass: 420, radius: 6.2 };   // core of the small impactor / orbiter
+
+    // Giant impact: a smaller body strikes at an oblique angle (measured from head-on)
+    const impactCfg = { planetCount: 1040, dist: 300, speedFactor: 0.85, angleDeg: 62 };
+    // Orbiter: a particle moon on a circular orbit around the central planet
+    const orbitCfg = { planetShare: 0.77, radius: 175 };   // planet gets 77% of the Particles slider
+
+    let savedCount = null;
+    function buildScene(name) {
+      const wasImpact = scene === 'impact';
+      scene = name;
+      // Lock the particle count only inside Giant Impact; restore the player's setting afterwards
+      if (name === 'impact') {
+        if (savedCount === null) savedCount = countSlider.value;
+        countSlider.value = IMPACT_LIMIT;
+        countSlider.disabled = true;
+        countVal.textContent = IMPACT_LIMIT;
+        countLabel.title = 'Particle count is locked at ' + IMPACT_LIMIT + ' in Giant Impact';
+        particleLimit = IMPACT_LIMIT;
+      } else {
+        if (savedCount !== null) { countSlider.value = savedCount; savedCount = null; }
+        countSlider.disabled = false;
+        countVal.textContent = countSlider.value;
+        countLabel.title = '';
+        particleLimit = MAX_N;
+      }
+      N = 0;
+      groupCounter = 0;
+      curGroup = 0;
+      simTime = 0;
+      impactTimer = 0;
+
+      const cx = width * 0.5;
+      const cy = height * 0.5;
+      const G = Number(gSlider.value);
+      const chosen = CORE_PRESETS[coreSelect.value] || CORE_PRESETS.medium;
+      const preset = chosen.mass > 0 ? chosen : CORE_PRESETS.medium;   // scenes need a gravity source
+
+      if (name === 'impact') {
+        const p1 = impactCfg.planetCount;
+        const p2 = IMPACT_LIMIT - p1;
+        spawnPackedBall(cx, cy, 0, 0, preset.mass, preset.radius, p1, true);
+
+        const R1 = preset.radius + 1.8 + 1.58 * Math.sqrt(p1);
+        const R2 = SAT_CORE.radius + 1.8 + 1.5 * Math.sqrt(p2);
+        const D = Math.min(impactCfg.dist, width * 0.34);
+        const vEsc = Math.sqrt(2 * 1.65 * G * (preset.mass + SAT_CORE.mass) / D);
+        const speed = impactCfg.speedFactor * vEsc;
+        const b = (R1 + R2) * Math.sin(impactCfg.angleDeg * Math.PI / 180);   // oblique, glancing blow
+        spawnPackedBall(cx - D, cy - b, speed, 0, SAT_CORE.mass, SAT_CORE.radius, p2, false);
+        impactTimer = 14;
+        hintEl.textContent = 'Giant Impact — a smaller body hits at a ' + impactCfg.angleDeg + '\u00b0 angle and throws off a moon. Press "Go back" to return.';
+      } else if (name === 'orbit') {
+        const total = Number(countSlider.value);
+        const p1 = Math.round(total * orbitCfg.planetShare);
+        const p2 = total - p1;
+        const r = Math.min(orbitCfg.radius, height * 0.32, width * 0.3);
+
+        // Build both bodies at the origin first so their real core / total masses can be measured
+        spawnPackedBall(0, 0, 0, 0, preset.mass, preset.radius, p1, true);
+        const planetEnd = N;
+        spawnPackedBall(r, 0, 0, 0, SAT_CORE.mass, SAT_CORE.radius, p2, false);
+        let M1c = 0, M1t = 0, M2c = 0, M2t = 0;
+        for (let i = 0; i < N; i++) {
+          if (i < planetEnd) { M1t += mass[i]; if (bType[i] === 3) M1c += mass[i]; }
+          else { M2t += mass[i]; if (bType[i] === 3) M2c += mass[i]; }
+        }
+        // Long-range pull: a core feels the other body's TOTAL mass, a mantle particle only its core
+        const k = 1.65 * G / (r * r);
+        const aOrb = k * (M2c * M1t + (M2t - M2c) * M1c) / M2t;     // orbiter acceleration toward planet
+        const aPla = k * (M1c * M2t + (M1t - M1c) * M2c) / M1t;     // planet acceleration toward orbiter
+        const aRel = aOrb + aPla;
+        const vRel = Math.sqrt(aRel * r);
+        const rOrb = r * aPla / aRel;      // distance of the orbiter from the shared center of mass
+        const rPla = r - rOrb;
+        const vOrb = vRel * aOrb / aRel;
+        const vPla = vRel * aPla / aRel;
+        for (let i = 0; i < N; i++) {
+          px[i] += cx - rPla; py[i] += cy;
+          vy[i] = i < planetEnd ? -vPla : vOrb;
+        }
+        hintEl.textContent = 'Orbiter View — a ' + p2 + '-particle body orbits the ' + p1 + '-particle planet. Press "Go back" to return.';
+      } else {
+        spawnPackedBall(cx, cy, 0, 0, chosen.mass, chosen.radius, Number(countSlider.value), true);
+        hintEl.textContent = 'Depth geothermal gradient active: thin crust -> mantle -> particle core smoothly warms with pressure';
+      }
+
+      backBtn.style.display = name === 'main' ? 'none' : '';
+      impactBtn.classList.toggle('sceneOn', name === 'impact');
+      orbitBtn.classList.toggle('sceneOn', name === 'orbit');
+    }
+
+    // Fade out, swap scene, fade back in
+    let transitioning = false;
+    function enterScene(name) {
+      if (transitioning) return;
+      transitioning = true;
+      fadeEl.style.opacity = '1';
+      setTimeout(() => {
+        buildScene(name);
+        fadeEl.style.opacity = '0';
+        transitioning = false;
+      }, 270);
+    }
+
+    buildScene('main');
+
+    countSlider.addEventListener('input', () => { countVal.textContent = countSlider.value; });
+    countSlider.addEventListener('change', () => buildScene(scene));
+    gSlider.addEventListener('input', () => { gVal.textContent = gSlider.value; });
+    stickSlider.addEventListener('input', () => { stickVal.textContent = stickSlider.value; });
+    massSlider.addEventListener('input', () => { massVal.textContent = massSlider.value; });
+    bounceSlider.addEventListener('input', () => { bounceVal.textContent = bounceSlider.value; });
+    coreSelect.addEventListener('change', () => buildScene(scene));
+
+    colorBtn.addEventListener('click', () => {
+      realisticColors = !realisticColors;
+      colorBtn.textContent = realisticColors ? 'Colors: Realistic' : 'Colors: Classic';
+      colorBtn.classList.toggle('activeToggle', realisticColors);
+      updateLegend();
+    });
+
+    tectonicBtn.addEventListener('click', () => {
+      tectonicsOn = !tectonicsOn;
+      tectonicBtn.textContent = tectonicsOn ? 'Tectonics: ON' : 'Tectonics: OFF';
+      tectonicBtn.classList.toggle('activeToggle', tectonicsOn);
+    });
+
+    impactBtn.addEventListener('click', () => enterScene('impact'));
+    orbitBtn.addEventListener('click', () => enterScene('orbit'));
+    backBtn.addEventListener('click', () => enterScene('main'));
+
+    canvas.addEventListener('mousedown', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      dragStart = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      dragCurrent = { ...dragStart };
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!dragStart) return;
+      const rect = canvas.getBoundingClientRect();
+      dragCurrent = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (!dragStart || !dragCurrent) return;
+      const dx = dragStart.x - dragCurrent.x;
+      const dy = dragStart.y - dragCurrent.y;
+      const launchScale = 1.45;
+      const vx0 = dx * launchScale;
+      const vy0 = dy * launchScale;
+      const s = Number(massSlider.value);
+
+      if (N >= particleLimit) {
+        hintEl.textContent = scene === 'impact'
+          ? 'Particle count is locked at ' + IMPACT_LIMIT + ' in Giant Impact \u2014 no extra particles can be launched.'
+          : 'Particle limit reached \u2014 no more particles can be launched.';
+        dragStart = null;
+        dragCurrent = null;
+        return;
+      }
+
+      if (spawnType.value === 'composite') {
+        const coreMass = 12 + Math.pow(s, 1.62) * 0.72;
+        const coreRad = 1.6 + Math.sqrt(s) * 0.92;
+        const shellCount = Math.max(10, Math.round(s * 1.45));
+        spawnPackedBall(dragStart.x, dragStart.y, vx0, vy0, coreMass, coreRad, shellCount, false);
+      } else {
+        const m = 4 + Math.pow(s, 1.55) * 0.55;
+        const r = 1.6 + Math.sqrt(s) * 0.95;
+        curGroup = Math.min(255, groupCounter++);
+        addBody(dragStart.x, dragStart.y, vx0, vy0, m, r, 4, false, 0.08, 0);
+      }
+
+      dragStart = null;
+      dragCurrent = null;
+    });
+
+    pauseBtn.addEventListener('click', () => {
+      paused = !paused;
+      pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+    });
+
+    resetBtn.addEventListener('click', () => buildScene(scene));
+
+    clearBtn.addEventListener('click', () => {
+      let write = 0;
+      for (let i = 0; i < N; i++) {
+        if (grp[i] === 0) {
+          if (write !== i) {
+            px[write] = px[i]; py[write] = py[i];
+            vx[write] = vx[i]; vy[write] = vy[i];
+            mass[write] = mass[i]; rad[write] = rad[i];
+            bType[write] = bType[i]; isRing[write] = isRing[i];
+            heat[write] = heat[i]; plateAngle[write] = plateAngle[i];
+            depthScore[write] = depthScore[i]; grp[write] = grp[i];
+          }
+          write++;
+        }
+      }
+      N = write;
+    });
+
+    function buildSpatialHash() {
+      head.fill(-1);
+      for (let i = 0; i < N; i++) {
+        let gx = (px[i] / CELL) | 0;
+        let gy = (py[i] / CELL) | 0;
+        if (gx < 0) gx = 0; else if (gx >= gridCols) gx = gridCols - 1;
+        if (gy < 0) gy = 0; else if (gy >= gridRows) gy = gridRows - 1;
+        const cellIdx = gy * gridCols + gx;
+        next[i] = head[cellIdx];
+        head[cellIdx] = i;
+      }
+    }
+
+    function stepPhysics(dt) {
+      const G = Number(gSlider.value);
+      const stick = Number(stickSlider.value) / 100;
+      const restitution = Number(bounceSlider.value) / 100;
+
+      for (let i = 0; i < N; i++) {
+        ax[i] = 0;
+        ay[i] = 0;
+        neighborCount[i] = 0;
+        nbVx[i] = 0;
+        nbVy[i] = 0;
+        tecAx[i] = 0;
+        tecAy[i] = 0;
+      }
+
+      let heavyCount = 0;
+      for (let i = 0; i < N; i++) {
+        if (!isRing[i] || bType[i] === 3) { heavyList[heavyCount++] = i; isHeavy[i] = 1; } else isHeavy[i] = 0;
+      }
+
+      // 1. Long-range gravity between cores/solid bodies and all particles
+      for (let h = 0; h < heavyCount; h++) {
+        const i = heavyList[h];
+        const xi = px[i], yi = py[i], mi = mass[i], ri = rad[i];
+        const pullBoost = bType[i] === 3 ? 1.65 : 1.0;
+
+        for (let j = 0; j < N; j++) {
+          if (i === j) continue;
+          if (isHeavy[j] && j < i) continue;
+          // core particles of the same planet only collide with each other; they don't self-attract
+          if (bType[i] === 3 && bType[j] === 3 && grp[i] === grp[j]) continue;
+
+          const dx = xi - px[j];
+          const dy = yi - py[j];
+          const rawDistSq = dx * dx + dy * dy;
+          const minSep = ri + rad[j];
+          const softSq = Math.max(rawDistSq, minSep * minSep * 0.92);
+          const invDist = 1 / Math.sqrt(softSq);
+          const f = (G * pullBoost * mi * mass[j]) / softSq;
+          const fx = f * dx * invDist;
+          const fy = f * dy * invDist;
+
+          ax[i] -= fx / mi;
+          ay[i] -= fy / mi;
+          ax[j] += fx / mass[j];
+          ay[j] += fy / mass[j];
+        }
+      }
+
+      // 2. Spatial grid for local particle gravity, neighbor depth counting & thermal conduction
+      buildSpatialHash();
+      const localG = G * (1.2 + stick * 2.1);
+
+      for (let i = 0; i < N; i++) {
+        const xi = px[i], yi = py[i], mi = mass[i];
+        let gx = (xi / CELL) | 0;
+        let gy = (yi / CELL) | 0;
+        if (gx < 0) gx = 0; else if (gx >= gridCols) gx = gridCols - 1;
+        if (gy < 0) gy = 0; else if (gy >= gridRows) gy = gridRows - 1;
+
+        const minX = gx > 1 ? gx - 2 : 0;
+        const maxX = gx + 2 < gridCols ? gx + 2 : gridCols - 1;
+        const minY = gy > 1 ? gy - 2 : 0;
+        const maxY = gy + 2 < gridRows ? gy + 2 : gridRows - 1;
+
+        for (let cy = minY; cy <= maxY; cy++) {
+          const rowOff = cy * gridCols;
+          for (let cx = minX; cx <= maxX; cx++) {
+            let j = head[rowOff + cx];
+            while (j !== -1) {
+              if (j > i) {
+                const dx = px[j] - xi;
+                const dy = py[j] - yi;
+                const dSq = dx * dx + dy * dy;
+
+                if (dSq < 625 && dSq > 0.01) {
+                  // Count close neighbors to measure burial pressure & surface exposure
+                  if (dSq < 36) {
+                    if (neighborCount[i] < 250) neighborCount[i]++;
+                    if (neighborCount[j] < 250) neighborCount[j]++;
+                    nbVx[i] += vx[j]; nbVy[i] += vy[j];
+                    nbVx[j] += vx[i]; nbVy[j] += vy[i];
+
+                    // Smooth thermal conduction between touching particles so gradients blend seamlessly
+                    if (isRing[i] && isRing[j] && bType[i] !== 3 && bType[j] !== 3) {
+                      const diff = (heat[j] - heat[i]) * 0.12 * dt;  // gentle: depth gradient is held by the restoring term below
+                      heat[i] += diff;
+                      heat[j] -= diff;
+                    }
+                  }
+
+                  if (isRing[i] && isRing[j] && bType[i] !== 3 && bType[j] !== 3) {
+                    const minSep = rad[i] + rad[j];
+                    const softSq = Math.max(dSq, minSep * minSep * 1.15);
+                    const invD = 1 / Math.sqrt(softSq);
+                    const taper = 1 - dSq / 625;
+                    const avgPhase = 0.5 * (heat[i] + heat[j]);
+                    const vaporPenalty = avgPhase > 0.72 ? Math.max(0.05, 1 - (avgPhase - 0.72) * 3.2) : 1.0;
+                    const f = (localG * mi * mass[j] * taper * vaporPenalty) / softSq;
+                    const fx = f * dx * invD;
+                    const fy = f * dy * invD;
+
+                    ax[i] += fx / mi;
+                    ay[i] += fy / mi;
+                    ax[j] -= fx / mass[j];
+                    ay[j] -= fy / mass[j];
+                  }
+                }
+              }
+              j = next[j];
+            }
+          }
+        }
+      }
+
+      // 3. Continuous Depth-Pressure Geothermal Gradient + Tectonics + Slow Surface Cooling
+      // Find each planet's thermal center (centroid of its core particles) and measure its real
+      // radius, so temperature follows true depth: core = hottest, surface = coldest.
+      gCoreCnt.fill(0); gCoreX.fill(0); gCoreY.fill(0);
+      gAllCnt.fill(0); gAllX.fill(0); gAllY.fill(0);
+      gCoreVx.fill(0); gCoreVy.fill(0); gAllVx.fill(0); gAllVy.fill(0);
+      for (let i = 0; i < N; i++) {
+        if (!isRing[i]) continue;
+        const g = grp[i];
+        gAllCnt[g]++; gAllX[g] += px[i]; gAllY[g] += py[i]; gAllVx[g] += vx[i]; gAllVy[g] += vy[i];
+        if (bType[i] === 3) { gCoreCnt[g]++; gCoreX[g] += px[i]; gCoreY[g] += py[i]; gCoreVx[g] += vx[i]; gCoreVy[g] += vy[i]; }
+      }
+      nCenters = 0;
+      for (let g = 0; g < MAX_GROUPS; g++) {
+        groupCenter[g] = -1;
+        if (gAllCnt[g] === 0) continue;
+        if (gCoreCnt[g] > 0) {
+          cX[nCenters] = gCoreX[g] / gCoreCnt[g]; cY[nCenters] = gCoreY[g] / gCoreCnt[g];
+          cVx[nCenters] = gCoreVx[g] / gCoreCnt[g]; cVy[nCenters] = gCoreVy[g] / gCoreCnt[g];
+        } else {
+          cX[nCenters] = gAllX[g] / gAllCnt[g]; cY[nCenters] = gAllY[g] / gAllCnt[g];
+          cVx[nCenters] = gAllVx[g] / gAllCnt[g]; cVy[nCenters] = gAllVy[g] / gAllCnt[g];
+        }
+        cCoreR[nCenters] = 0;
+        groupCenter[g] = nCenters++;
+      }
+      for (let i = 0; i < N; i++) {
+        if (!isRing[i] || bType[i] !== 3) continue;
+        const c = groupCenter[grp[i]];
+        const d = Math.hypot(px[i] - cX[c], py[i] - cY[c]) + rad[i];
+        if (d > cCoreR[c]) cCoreR[c] = d;
+      }
+      centerHist.fill(0, 0, nCenters * R_BINS);
+      for (let i = 0; i < N; i++) {
+        nearCenter[i] = -1;
+        if (!isRing[i] || nCenters === 0) continue;
+        let best = 0, bestD = Infinity;
+        for (let c = 0; c < nCenters; c++) {
+          const ddx = px[i] - cX[c], ddy = py[i] - cY[c];
+          const d2 = ddx * ddx + ddy * ddy;
+          if (d2 < bestD) { bestD = d2; best = c; }
+        }
+        nearCenter[i] = best;
+        const bin = (Math.sqrt(bestD) / R_BIN_W) | 0;
+        if (bin < R_BINS) centerHist[best * R_BINS + bin]++;
+      }
+      for (let c = 0; c < nCenters; c++) {
+        let total = 0;
+        for (let b = 0; b < R_BINS; b++) total += centerHist[c * R_BINS + b];
+        let cum = 0, r = R_BINS * R_BIN_W, r65 = -1;
+        for (let b = 0; b < R_BINS; b++) {
+          cum += centerHist[c * R_BINS + b];
+          if (r65 < 0 && cum >= total * 0.65) r65 = (b + 1) * R_BIN_W;
+          if (cum >= total * 0.96) { r = (b + 1) * R_BIN_W; break; }
+        }
+        cPlanetR[c] = Math.max(r, cCoreR[c] + 10);
+        // Robust solid-body radius (ignores scattered debris): 65th-percentile distance of a uniform disc is 0.81 R
+        cBulkR[c] = Math.max(cCoreR[c] + 8, 1.37 * Math.max(r65, 4));
+      }
+      // Bulk velocity of each solid body = mass-weighted mean over its members, so damping against it
+      // is a purely internal force (conserves momentum) and never pushes a body around.
+      bMass.fill(0, 0, nCenters); bMvx.fill(0, 0, nCenters); bMvy.fill(0, 0, nCenters);
+      for (let i = 0; i < N; i++) {
+        const c = nearCenter[i];
+        if (c < 0 || !isRing[i]) continue;
+        const ddx = px[i] - cX[c], ddy = py[i] - cY[c];
+        if (ddx * ddx + ddy * ddy < cBulkR[c] * cBulkR[c]) {
+          bMass[c] += mass[i]; bMvx[c] += mass[i] * vx[i]; bMvy[c] += mass[i] * vy[i];
+        }
+      }
+      for (let c = 0; c < nCenters; c++) {
+        cVx[c] = bMass[c] > 0 ? bMvx[c] / bMass[c] : 0;
+        cVy[c] = bMass[c] > 0 ? bMvy[c] / bMass[c] : 0;
+      }
+
+      for (let i = 0; i < N; i++) {
+        if (!isRing[i]) continue;
+
+        // Core particles are the hottest thing in the planet and hold their temperature
+        if (bType[i] === 3) { heat[i] = CORE_HEAT; depthScore[i] = CORE_HEAT; continue; }
+
+        const nc = neighborCount[i];
+        // Equilibrium temperature depends on depth: hottest at the core, thin cold crust at the surface
+        let burialTarget = 0.03;
+        let normR = 1;
+        const c = nearCenter[i];
+        if (c >= 0) {
+          const d = Math.hypot(px[i] - cX[c], py[i] - cY[c]);
+          normR = Math.min(1, Math.max(0, (d - cCoreR[c]) / Math.max(1, cPlanetR[c] - cCoreR[c])));
+          burialTarget = depthTemp(normR);
+        }
+
+        // Smoothly relax depthScore toward actual burial pressure
+        depthScore[i] += (burialTarget - depthScore[i]) * Math.min(1, dt * 1.8);
+
+        if (nc >= 6) {
+          // Buried particles smoothly warm up toward their depth equilibrium temperature (geothermal gradient!)
+          if (heat[i] < depthScore[i]) {
+            heat[i] = Math.min(depthScore[i], heat[i] + dt * 0.14);
+          } else if (heat[i] > depthScore[i]) {
+            // Superheated interior impact shockwaves cool smoothly back toward ambient depth temperature
+            heat[i] = Math.max(depthScore[i], heat[i] - dt * (0.045 + 0.5 * (heat[i] - depthScore[i])));
+          }
+        } else {
+          // Exposed outer surface particles cool slowly when facing open vacuum
+          const exposure = Math.max(0.15, (6 - nc) / 6);
+          const coolRate = heat[i] > 0.72 ? 0.055 : 0.032; // ~8-14 seconds to cool from orange to brown
+          heat[i] = Math.max(0.01, heat[i] - dt * coolRate * exposure);
+        }
+
+        // Thermal gas expansion for superheated vapor (> 0.75)
+        if (heat[i] > 0.75) {
+          const agitate = (heat[i] - 0.75) * 95;
+          ax[i] += (Math.random() - 0.5) * agitate;
+          ay[i] += (Math.random() - 0.5) * agitate;
+        }
+
+        // Tectonic plate drift, mountain ridge uplift, subduction trenches & volcanic upwelling
+        const tecBaseX = ax[i], tecBaseY = ay[i];
+        if (tectonicsOn && N > 1 && c >= 0) {
+          const dx = px[i] - cX[c];
+          const dy = py[i] - cY[c];
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist > 8 && dist < 130) {
+            const nx = dx / dist;
+            const ny = dy / dist;
+            const tx = -ny;
+            const ty = nx;
+
+            const plate = plateAngle[i];
+            const plateDir = (plate % 2 === 0) ? 1 : -1;
+            const cycle = Math.sin(simTime * 0.45 + plate * 1.15);
+
+            if (bType[i] === 0 && heat[i] < 0.25) {
+              // Crustal plate drift + ridge uplift / trench subduction
+              ax[i] += tx * plateDir * 5.2 * tectGain;
+              ay[i] += ty * plateDir * 5.2 * tectGain;
+
+              const verticalDrive = Math.sin(simTime * 0.35 + plate * 1.7);
+              ax[i] += nx * verticalDrive * 7.5 * tectGain;
+              ay[i] += ny * verticalDrive * 7.5 * tectGain;
+            } else if (bType[i] === 1 && normR > 0.35 && heat[i] >= 0.25 && heat[i] < 0.65) {
+              // Molten magma upwelling through divergent tectonic rifts onto surface
+              if (cycle > 0.48) {
+                ax[i] += (nx * 13.5 + tx * plateDir * 5.0) * tectGain;
+                ay[i] += (ny * 13.5 + ty * plateDir * 5.0) * tectGain;
+                heat[i] = Math.min(0.58, heat[i] + dt * 0.30);
+              }
+            }
+          }
+        }
+        tecAx[i] = ax[i] - tecBaseX;
+        tecAy[i] = ay[i] - tecBaseY;
+      }
+
+      // Tectonics are internal forces: remove their net push so a planet never drifts across the screen
+      if (tectonicsOn && nCenters > 0) {
+        cNetX.fill(0, 0, nCenters); cNetY.fill(0, 0, nCenters); cMassSum.fill(0, 0, nCenters);
+        for (let i = 0; i < N; i++) {
+          const c = nearCenter[i];
+          if (c < 0 || !isRing[i]) continue;
+          cMassSum[c] += mass[i];
+          cNetX[c] += mass[i] * tecAx[i];
+          cNetY[c] += mass[i] * tecAy[i];
+        }
+        for (let i = 0; i < N; i++) {
+          const c = nearCenter[i];
+          if (c < 0 || !isRing[i] || cMassSum[c] <= 0) continue;
+          ax[i] -= cNetX[c] / cMassSum[c];
+          ay[i] -= cNetY[c] / cMassSum[c];
+        }
+      }
+
+      // 4. Integrate velocities and positions
+      const damp = 1 - stick * 0.0022;
+      const maxSpeed = 260;
+      const maxSpeedSq = maxSpeed * maxSpeed;
+
+      for (let i = 0; i < N; i++) {
+        // Internal friction only: damp motion relative to touching neighbors, so a whole body
+        // (an orbiting moon, a flying impactor) keeps its momentum instead of grinding to a halt.
+        // Inside a planet's solid body the reference is that body's mean velocity (this also stops
+        // the planet from "ringing"); free debris and moons use their touching neighbors instead.
+        const ncN = neighborCount[i];
+        let refVx = ncN > 0 ? nbVx[i] / ncN : vx[i];
+        let refVy = ncN > 0 ? nbVy[i] / ncN : vy[i];
+        const cb = nearCenter[i];
+        if (cb >= 0 && isRing[i]) {
+          const ddx = px[i] - cX[cb], ddy = py[i] - cY[cb];
+          if (ddx * ddx + ddy * ddy < cBulkR[cb] * cBulkR[cb]) { refVx = cVx[cb]; refVy = cVy[cb]; }
+        }
+        let nvx = vx[i] + ax[i] * dt;
+        let nvy = vy[i] + ay[i] * dt;
+        nvx -= (nvx - refVx) * (1 - damp);
+        nvy -= (nvy - refVy) * (1 - damp);
+
+        const spSq = nvx * nvx + nvy * nvy;
+        if (spSq > maxSpeedSq) {
+          const scale = maxSpeed / Math.sqrt(spSq);
+          nvx *= scale;
+          nvy *= scale;
+        }
+
+        let npx = px[i] + nvx * dt;
+        let npy = py[i] + nvy * dt;
+        const r = rad[i];
+
+        if (npx - r < 0) {
+          npx = r;
+          nvx = Math.abs(nvx) * restitution;
+        } else if (npx + r > width) {
+          npx = width - r;
+          nvx = -Math.abs(nvx) * restitution;
+        }
+        if (npy - r < 0) {
+          npy = r;
+          nvy = Math.abs(nvy) * restitution;
+        } else if (npy + r > height) {
+          npy = height - r;
+          nvy = -Math.abs(nvy) * restitution;
+        }
+
+        px[i] = npx;
+        py[i] = npy;
+        vx[i] = nvx;
+        vy[i] = nvy;
+      }
+
+      // 5. Solid surface collision resolution + tough kinetic impact heating
+      for (let iter = 0; iter < 2; iter++) {
+        buildSpatialHash();
+        for (let i = 0; i < N; i++) {
+          const xi = px[i], yi = py[i], ri = rad[i], mi = mass[i];
+          const gx = Math.max(0, Math.min(gridCols - 1, (xi / CELL) | 0));
+          const gy = Math.max(0, Math.min(gridRows - 1, (yi / CELL) | 0));
+          const span = ((ri / CELL) | 0) + 1;
+
+          const minX = gx > span ? gx - span : 0;
+          const maxX = gx + span < gridCols ? gx + span : gridCols - 1;
+          const minY = gy > span ? gy - span : 0;
+          const maxY = gy + span < gridRows ? gy + span : gridRows - 1;
+
+          for (let cy = minY; cy <= maxY; cy++) {
+            const rowOff = cy * gridCols;
+            for (let cx = minX; cx <= maxX; cx++) {
+              let j = head[rowOff + cx];
+              while (j !== -1) {
+                if (j > i) {
+                  const dx = px[j] - xi;
+                  const dy = py[j] - yi;
+                  const minD = ri + rad[j];
+                  const dSq = dx * dx + dy * dy;
+
+                  if (dSq < minD * minD && dSq > 0.00001) {
+                    const d = Math.sqrt(dSq);
+                    const nx = dx / d;
+                    const ny = dy / d;
+                    const overlap = minD - d;
+
+                    const mj = mass[j];
+                    const invTotal = 1 / (mi + mj);
+                    const ratioI = mj * invTotal;
+                    const ratioJ = mi * invTotal;
+
+                    px[i] -= nx * overlap * ratioI;
+                    py[i] -= ny * overlap * ratioI;
+                    px[j] += nx * overlap * ratioJ;
+                    py[j] += ny * overlap * ratioJ;
+
+                    const rvx = vx[j] - vx[i];
+                    const rvy = vy[j] - vy[i];
+                    const vn = rvx * nx + rvy * ny;
+
+                    if (vn < 0) {
+                      const impactSpeed = -vn;
+                      // Tough threshold (> 72 px/s) so gentle gravity packing never falsely overheats
+                      if (impactSpeed > 72 && iter === 0) {
+                        const heatGain = Math.min(0.68, Math.pow((impactSpeed - 72) / 145, 1.35) * 0.68);
+                        if (isRing[i]) heat[i] = Math.min(1, heat[i] + heatGain);
+                        if (isRing[j]) heat[j] = Math.min(1, heat[j] + heatGain);
+                      }
+
+                      const effBounce = impactSpeed < 10 ? 0 : restitution;
+                      const imp = -(1 + effBounce) * vn / (1 / mi + 1 / mj);
+                      const ix = imp * nx;
+                      const iy = imp * ny;
+
+                      vx[i] -= ix / mi;
+                      vy[i] -= iy / mi;
+                      vx[j] += ix / mj;
+                      vy[j] += iy / mj;
+
+                      const tx = -ny;
+                      const ty = nx;
+                      const vt = rvx * tx + rvy * ty;
+                      const avgPhase = 0.5 * (heat[i] + heat[j]);
+                      const phaseMobility = avgPhase > 0.72 ? 0.03 : (avgPhase > 0.25 ? 0.28 : 1.0);
+                      const grip = (0.04 + stick * 0.24) * phaseMobility;
+                      const fric = vt * grip;
+                      vx[i] += tx * fric * ratioI;
+                      vy[i] += ty * fric * ratioI;
+                      vx[j] -= tx * fric * ratioJ;
+                      vy[j] -= ty * fric * ratioJ;
+                    }
+                  }
+                }
+                j = next[j];
+              }
+            }
+          }
+        }
+      }
+    }
+
+    function draw() {
+      ctx.fillStyle = '#04060c';
+      ctx.fillRect(0, 0, width, height);
+
+      // Subtle deep-space starfield
+      ctx.fillStyle = '#cbd5e1';
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i];
+        ctx.globalAlpha = s.a;
+        ctx.fillRect(s.x * width, s.y * height, s.r, s.r);
+      }
+      ctx.globalAlpha = 1;
+
+      if (realisticColors) {
+        // Bucket particles into 64 smooth thermal gradient bins for fast batched rendering
+        binHead.fill(-1);
+        for (let i = 0; i < N; i++) {
+          if (bType[i] === 4) continue;
+          let b = Math.floor(heat[i] * (THERMAL_BINS - 1));
+          if (b < 0) b = 0; else if (b >= THERMAL_BINS) b = THERMAL_BINS - 1;
+          binNext[i] = binHead[b];
+          binHead[b] = i;
+        }
+
+        for (let b = 0; b < THERMAL_BINS; b++) {
+          let i = binHead[b];
+          if (i === -1) continue;
+          ctx.beginPath();
+          ctx.fillStyle = THERMAL_PALETTE[b];
+          while (i !== -1) {
+            ctx.moveTo(px[i] + rad[i], py[i]);
+            ctx.arc(px[i], py[i], rad[i], 0, Math.PI * 2);
+            i = binNext[i];
+          }
+          ctx.fill();
+        }
+      } else {
+        for (let c = 0; c < 4; c++) {
+          ctx.beginPath();
+          ctx.fillStyle = CLASSIC_COLORS[c];
+          for (let i = 0; i < N; i++) {
+            if (bType[i] === c) {
+              ctx.moveTo(px[i] + rad[i], py[i]);
+              ctx.arc(px[i], py[i], rad[i], 0, Math.PI * 2);
+            }
+          }
+          ctx.fill();
+        }
+      }
+
+      // Draw solid bodies (planet cores are now ordinary hot particles drawn above)
+      for (let i = 0; i < N; i++) {
+        if (bType[i] !== 4) continue;
+        ctx.beginPath();
+        ctx.arc(px[i], py[i], rad[i], 0, Math.PI * 2);
+        ctx.fillStyle = realisticColors ? '#94a3b8' : '#fb7185';
+        ctx.fill();
+      }
+
+      // Slingshot aiming preview
+      if (dragStart && dragCurrent) {
+        const dx = dragStart.x - dragCurrent.x;
+        const dy = dragStart.y - dragCurrent.y;
+        const targetX = dragStart.x + dx;
+        const targetY = dragStart.y + dy;
+
+        ctx.save();
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(dragStart.x, dragStart.y);
+        ctx.lineTo(dragCurrent.x, dragCurrent.y);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.strokeStyle = '#ef4444';
+        ctx.fillStyle = '#ef4444';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(dragStart.x, dragStart.y);
+        ctx.lineTo(targetX, targetY);
+        ctx.stroke();
+
+        const angle = Math.atan2(dy, dx);
+        const headLen = 9;
+        ctx.beginPath();
+        ctx.moveTo(targetX, targetY);
+        ctx.lineTo(targetX - headLen * Math.cos(angle - Math.PI / 6), targetY - headLen * Math.sin(angle - Math.PI / 6));
+        ctx.lineTo(targetX - headLen * Math.cos(angle + Math.PI / 6), targetY - headLen * Math.sin(angle + Math.PI / 6));
+        ctx.closePath();
+        ctx.fill();
+
+        const s = Number(massSlider.value);
+        if (spawnType.value === 'composite') {
+          const coreRad = 1.6 + Math.sqrt(s) * 0.92;
+          const shellCount = Math.max(10, Math.round(s * 1.45));
+          const outerRad = coreRad + 1.8 + Math.sqrt(shellCount) * 1.5;
+          ctx.beginPath();
+          ctx.arc(dragStart.x, dragStart.y, coreRad, 0, Math.PI * 2);
+          ctx.strokeStyle = '#facc15';
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(dragStart.x, dragStart.y, outerRad, 0, Math.PI * 2);
+          ctx.strokeStyle = realisticColors ? '#f97316' : '#38bdf8';
+          ctx.stroke();
+        } else {
+          const r = 1.6 + Math.sqrt(s) * 0.95;
+          ctx.beginPath();
+          ctx.arc(dragStart.x, dragStart.y, r, 0, Math.PI * 2);
+          ctx.strokeStyle = '#94a3b8';
+          ctx.stroke();
+        }
+      }
+
+      statsEl.textContent = `v15.6 | ${SCENE_NAMES[scene]} | Particles: ${N}` + (scene === 'impact' ? ` / ${IMPACT_LIMIT} (locked)` : '');
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const rawDt = (now - lastTime) / 1000;
+      lastTime = now;
+      const dt = Math.min(rawDt, 0.02) * 0.58;
+
+      if (!paused) {
+        simTime += dt;
+        if (impactTimer > 0) impactTimer -= dt;
+        stepPhysics(dt * 0.5);
+        stepPhysics(dt * 0.5);
+      }
+
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
